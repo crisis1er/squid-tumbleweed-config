@@ -7,5 +7,3 @@ Wants=network-online.target
 Type=oneshot
 ExecStart=/usr/local/bin/update-squid-ads.sh
 
-[Install]
-WantedBy=multi-user.target

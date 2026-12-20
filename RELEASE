@@ -1,13 +1,18 @@
 # RELEASE — squid-tumbleweed-config
 
-Version:  v3.4
-Date:     2026-07-24
+Version:  v3.5
+Date:     2026-12-20
 Platform: openSUSE Tumbleweed
-Squid:    7.4
+Squid:    7.8
 
 ---
 
 ## What's in this release
+
+### v3.5 — checked, atomic ad list updates; timer-only updater; no squid -z at every start
+- HaGeZi list: header entry count, `.new` + atomic swap, `squid -k parse` before `reconfigure`, rollback on failure.
+- `update-squid-ads.service` is timer-only (no boot run); drop-ins in service are versioned.
+- `squid.service.d/squid-z-rock.conf`: `squid -z` only when the rock database is missing.
 
 ### v3.4 — corrupted-cache recovery tooling
 - New `scripts/rebuild-squid-cache.sh` — recovers from the worker crash loop (signal 6,

@@ -4,6 +4,27 @@ All notable changes to this configuration are documented here.
 
 ---
 
+## [3.5] — 2026-12-20
+
+### Fixed
+- `scripts/update-squid-ads.sh` — the HaGeZi list was rewritten **in place**, with no check before
+  `squid -k reconfigure` (a truncated or empty download would have silently weakened or disabled ad blocking). It is
+  now checked against the `# Number of entries` header (refused if the header is missing), written to `.new`,
+  swapped atomically (previous list kept as `.prev`), validated with `squid -k parse` before `reconfigure`, and put
+  back on failure. `set -euo pipefail`, temporary file via `mktemp`, quoted heredoc; a summary line goes to the journal.
+- `systemd-units/update-squid-ads.service` — no longer started **at boot** (its `[Install]` section had created a
+  `multi-user.target.wants` link): it ran before the local resolver answered and failed 9 boots out of 10. Timer only.
+- `systemd-units/squid.service.d/squid-z-rock.conf` — openSUSE's `initialize_cache_if_needed.sh` tests for
+  `<cache_dir>/00` (ufs layout), which never exists with a rock store, so `squid -z` ran at **every** start (~16 s).
+  The drop-in runs `squid -z` only when the rock database is missing.
+- `acl/README.md` — rewritten: it still described the pgl.yoyo.org list replaced in May 2026.
+
+### Added
+- Drop-ins in service, now versioned: `systemd-units/update-squid-ads.service.d/` (`ordre-dns.conf`, `override.conf`,
+  `limite-relances.conf`) and `systemd-units/squid.service.d/limits.conf`.
+
+---
+
 ## [3.4] — 2026-07-24
 
 > ⚠️ Committed on 2026-12-20, after the rock migration of 2026-09-21 (commit 98e1de9): `rebuild-squid-cache.sh` targets the
