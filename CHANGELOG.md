@@ -4,6 +4,28 @@ All notable changes to this configuration are documented here.
 
 ---
 
+## [3.4] — 2026-07-24
+
+> ⚠️ Committed on 2026-12-20, after the rock migration of 2026-09-21 (commit 98e1de9): `rebuild-squid-cache.sh` targets the
+> diskd `swap.state` crash loop and is obsolete with the rock store — kept for history.
+
+### Added
+- `scripts/rebuild-squid-cache.sh` — recreate a corrupted Squid cache directory. Fixes the
+  crash loop where workers abort with signal 6 (assertion in `Store::Controller::peekAtLocal`
+  during `RebuildState`) on a corrupted `swap.state`, making the proxy port hang while direct
+  networking and DNS stay healthy. Preserves the corrupted cache as evidence (never deletes),
+  and runs `restorecon` so the recreated dir gets `squid_cache_t` (mandatory on SELinux).
+- README "Troubleshooting" section documenting the symptom, cause, fix, SELinux gotcha,
+  verification, and rollback.
+
+### Notes
+- Root cause of the corruption not yet determined; the daily `squid -k rotate` (logrotate)
+  amplifies the loop once the store is broken but is not itself the corrupter. Watch for
+  recurrence. First observed 2026-07-24 (863 aborts accumulated since 2026-06-20); disk I/O
+  was clean.
+
+---
+
 ## [3.3] — 2026-04-30
 
 ### Added

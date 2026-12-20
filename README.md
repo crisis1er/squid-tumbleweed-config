@@ -319,6 +319,62 @@ Log rotation is managed externally (`logfile_rotate 0`).
 
 ---
 
+## Troubleshooting
+
+### Proxy port hangs / times out while direct networking and DNS are fine
+
+**Symptom.** Requests through the proxy (`:10000`) hang or time out, yet the gateway,
+direct internet, and DNS all work. `journalctl -u squid` shows workers crash-looping with
+signal 6 and an assertion in `Store::Controller::peekAtLocal` during `RebuildState`.
+
+**Cause.** A corrupted `swap.state` or corrupted cached objects in `/var/cache/squid`.
+Squid aborts every time it tries to rebuild the store index. The daily `squid -k rotate`
+(from logrotate) can amplify the loop by repeatedly touching the broken diskd store.
+Disk hardware is *not* the cause — I/O errors are absent; only the cache contents are bad.
+
+**Fix.** Recreate the cache directory. Run the bundled script (it preserves the corrupted
+cache as evidence, never deletes it):
+
+```bash
+sudo bash scripts/rebuild-squid-cache.sh
+```
+
+Or manually:
+
+```bash
+sudo systemctl stop squid
+sudo mv /var/cache/squid /var/cache/squid.corrupt-$(date +%Y%m%d)   # keep as evidence
+sudo install -d -m 750 -o squid -g root /var/cache/squid            # identical to package
+sudo squid -z                                                       # rebuild structure
+sudo chown -R squid:squid /var/cache/squid                          # -z as root leaves root files
+sudo restorecon -Rv /var/cache/squid                                # ⚠ MANDATORY on SELinux
+sudo systemctl start squid
+```
+
+> **⚠ SELinux gotcha (Tumbleweed).** A hand-recreated directory gets the `var_t` context
+> instead of `squid_cache_t`. Squid then fails with `UFSSwapDir::openLog: (13) Permission
+> denied` **even as root** — the MAC denial ignores the UID, producing a misleading FATAL
+> crash loop that looks like a permissions bug. `restorecon -Rv /var/cache/squid` (step 6)
+> is not optional.
+
+**Verify.** No crashes in the last two minutes, listener up, proxy answers 200:
+
+```bash
+journalctl -u squid --since '-2 min' | grep -cE 'exited|FATAL'   # expect 0
+ss -tln | grep :10000
+curl -x http://127.0.0.1:10000 -sI https://example.com           # expect HTTP/2 200
+```
+
+**Rollback** (re-instates the corrupted cache — the crash loop resumes; evidence only):
+
+```bash
+sudo systemctl stop squid && sudo rm -rf /var/cache/squid \
+  && sudo mv /var/cache/squid.corrupt-YYYYMMDD /var/cache/squid \
+  && sudo systemctl start squid
+```
+
+---
+
 ## Contributing
 
 Suggestions, adaptations for other distributions, and pull requests are welcome.

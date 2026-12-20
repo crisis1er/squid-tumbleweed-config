@@ -1,13 +1,25 @@
 # RELEASE — squid-tumbleweed-config
 
-Version:  v3.3
-Date:     2026-04-30
+Version:  v3.4
+Date:     2026-07-24
 Platform: openSUSE Tumbleweed
 Squid:    7.4
 
 ---
 
 ## What's in this release
+
+### v3.4 — corrupted-cache recovery tooling
+- New `scripts/rebuild-squid-cache.sh` — recovers from the worker crash loop (signal 6,
+  `Store::Controller::peekAtLocal` assertion during `RebuildState`) caused by a corrupted
+  `swap.state`; the proxy port hangs while direct networking and DNS stay healthy
+- Preserves the corrupted cache as evidence and runs `restorecon` (mandatory `squid_cache_t`
+  context on SELinux — a hand-recreated dir gets `var_t` and fails with a misleading
+  `openLog: (13) Permission denied` even as root)
+- README "Troubleshooting" section: symptom → cause → fix → SELinux gotcha → verify → rollback
+- Root cause of the corruption still open; first observed 2026-07-24, disk I/O clean
+
+---
 
 ### v3.3 — HaGeZi PRO++ ad list + Google admin UI whitelist
 - ACL `yoyo_ads` renamed to `ads_block` — reflects the actual source list now in use
